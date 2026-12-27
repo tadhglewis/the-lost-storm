@@ -53,7 +53,7 @@ export function mountDither(host: HTMLElement, options: DitherOptions): DitherLa
       painted = null;
       canvas.width = 0;
       canvas.height = 0;
-      if (options.marks !== null) host.classList.remove(options.marks);
+      if (options.marks !== null && host.classList.contains(options.marks)) host.classList.remove(options.marks);
       return;
     }
     canvas.width = box.width;
