@@ -7,6 +7,7 @@ import type { Live, LiveEvent } from '../backend/live.ts';
 
 export interface GuestLiveDeps {
   readonly session: () => string | null;
+  readonly awaited: () => boolean;
   readonly save: () => SaveData | null;
   readonly post: (text: string) => void;
 }
@@ -40,7 +41,11 @@ export function createGuestLive(deps: GuestLiveDeps): GuestLive {
       copy(text: string): boolean {
         const session: string | null = deps.session();
         const message: unknown = JSON.parse(text);
-        if (session === null || !isFields(message)) return false;
+        if (!isFields(message)) return false;
+        if (session === null) {
+          entered = null;
+          return deps.awaited() && message['type'] === 'copy_enter';
+        }
         switch (message['type']) {
           case 'copy_enter':
             return enter(session);

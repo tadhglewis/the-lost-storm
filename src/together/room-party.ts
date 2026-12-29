@@ -2,9 +2,12 @@ import type { PartyFlow } from '../party/party-flow.ts';
 import type { PartyState } from '../party/party-model.ts';
 import { NO_PARTY } from '../party/party-model.ts';
 import type { PartyMember } from '../party/party-protocol.ts';
-import { PARTY_LIMITS } from '../party/party-protocol.ts';
 import type { Friend, Room, Standing } from './room.ts';
 import { standingOf } from './room.ts';
+
+const ROOM_PARTY = {
+  nameChars: 24,
+} as const;
 
 export interface RoomPartyDeps {
   readonly room: () => Room | null;
@@ -13,10 +16,16 @@ export interface RoomPartyDeps {
   readonly share: () => void;
 }
 
-function memberOf(friend: Friend, owner: string | null): PartyMember {
+function calledIn(friend: Friend, friends: readonly Friend[]): string {
+  const name: string = friend.name.slice(0, ROOM_PARTY.nameChars);
+  const before: number = friends.slice(0, friends.indexOf(friend)).filter((other: Friend): boolean => other.name.slice(0, ROOM_PARTY.nameChars) === name).length;
+  return before === 0 ? name : `${name} (${String(before + 1)})`;
+}
+
+function memberOf(friend: Friend, name: string, owner: string | null): PartyMember {
   const standing: Standing = standingOf(friend);
   return {
-    name: friend.name.slice(0, PARTY_LIMITS.nameChars),
+    name,
     leader: friend.id === owner,
     online: !friend.away,
     you: friend.isMe,
@@ -34,7 +43,7 @@ export function createRoomParty(deps: RoomPartyDeps): PartyFlow {
   return {
     state(): PartyState {
       const room: Room | null = deps.room();
-      const members: readonly PartyMember[] = room === null ? [] : room.players.map((friend: Friend): PartyMember => memberOf(friend, deps.owner()));
+      const members: readonly PartyMember[] = room === null ? [] : room.players.map((friend: Friend): PartyMember => memberOf(friend, calledIn(friend, room.players), deps.owner()));
       const text: string = JSON.stringify(members);
       if (text !== shown.text) shown = { text, state: members.length < 2 ? NO_PARTY : { ...NO_PARTY, members } };
       return shown.state;

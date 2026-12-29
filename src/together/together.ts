@@ -121,6 +121,7 @@ export function startTogether(parts: TogetherParts): Hideout {
   });
   const guest: GuestLive = createGuestLive({
     session: hostSession,
+    awaited: (): boolean => host() !== null,
     save: (): SaveData | null => (visited ? currentSave() : base),
     post: (text: string): void => {
       const id: string | null = ownerId();
@@ -179,6 +180,7 @@ export function startTogether(parts: TogetherParts): Hideout {
     parts.timers.after(TOGETHER.leaveMs, (): void => last.leave());
     forget();
   };
+  const keepHosting = (): void => frames.keep(owns() && room !== null && room.players.length > 1);
   const claim = (): void => {
     if (room?.isHost === true && ownerId() === null) room.share({ owner: room.me.id });
   };
@@ -203,7 +205,10 @@ export function startTogether(parts: TogetherParts): Hideout {
       next.on(TOGETHER.toHost, receive),
       next.on(TOGETHER.toGuest, receive),
       next.on('host', claim),
-      next.on('join', withFriend((friend: Friend): void => note('friend', t('{name} joined the party.', { name: friend.name })))),
+      next.on('join', withFriend((friend: Friend): void => {
+        keepHosting();
+        note('friend', t('{name} joined the party.', { name: friend.name }));
+      })),
       next.on('leave', withFriend(gone)),
       next.on('away', withFriend((friend: Friend): void => shared.away(friend.id, true))),
       next.on('back', withFriend((friend: Friend): void => shared.away(friend.id, false))),
@@ -280,8 +285,8 @@ export function startTogether(parts: TogetherParts): Hideout {
       toasts.frame(Date.now());
       game.played(playing);
       if (room === null) return;
-      if (owns()) frames.keep(shared.hosting());
-      else follow(current, playing);
+      keepHosting();
+      if (!owns()) follow(current, playing);
       if (visiting()) {
         visited = true;
         if (clock() - savedAt > TOGETHER.saveMs) storeVisit();
