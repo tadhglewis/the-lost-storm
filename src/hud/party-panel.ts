@@ -107,7 +107,7 @@ export function mountParty(
   const title: HTMLDivElement = label('party-title', t(PARTY_PANEL.title), head);
   const acts: HTMLDivElement = el('div', 'party-acts', head);
   let copyReset: number = 0;
-  const inviteBtn: HTMLButtonElement | null = LINK_SET.share === null ? null : actButton(acts, t('Invite'), 'party-copy-link');
+  const inviteBtn: HTMLButtonElement | null = LINK_SET.share === null && flow.share === undefined ? null : actButton(acts, t('Invite'), 'party-copy-link');
   const copyPartyInvite = async (): Promise<void> => {
     if (inviteBtn === null) return;
     const url: string | null = buildInviteUrl(LINK_SET.share, readHeroName(createBrowserStore()));
@@ -119,7 +119,8 @@ export function mountParty(
     }, INVITE_LINK.copiedMs);
   };
   inviteBtn?.addEventListener('click', (): void => {
-    void copyPartyInvite();
+    if (flow.share !== undefined) flow.share();
+    else void copyPartyInvite();
   });
   const back: HTMLButtonElement = actButton(acts, t(PARTY_PANEL.back), 'party-return');
   back.setAttribute('aria-hidden', 'true');
@@ -282,8 +283,9 @@ export function mountParty(
     const phase: CopyPhase = copy?.phase() ?? { kind: 'off' };
     const available: boolean = copy?.available() ?? false;
     for (const row of rows.values()) shownButton(row.join, joinShown(phase, available, row.online));
-    shownButton(back, returnShown(phase));
-    setText(title, phase.kind === 'in' ? t(PARTY_PANEL.inCopy) : t(PARTY_PANEL.title), true);
+    const separate: boolean = copy?.returns !== false;
+    shownButton(back, separate && returnShown(phase));
+    setText(title, separate && phase.kind === 'in' ? t(PARTY_PANEL.inCopy) : t(PARTY_PANEL.title), true);
   };
   copy?.subscribe(showCopy);
 

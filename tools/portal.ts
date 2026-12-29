@@ -134,7 +134,9 @@ export const OFFLINE: PortalTarget = {
   },
 };
 
-export const PORTAL_TARGETS: readonly PortalTarget[] = [{ mode: PORTAL.mode, outDir: PORTAL.outDir, zip: PORTAL.zip, sealed: false, leftOut: [], swaps: {} }, OFFLINE, GAMEPIX, Y8, YANDEX, GAMEDISTRIBUTION, CRAZYGAMES, PLAYGAMA];
+const ROOMS_SCRIPT: string = 'https://devslistened.tadhglewis.com/sdk/v1/multiplayer.js';
+
+export const PORTAL_TARGETS: readonly PortalTarget[] = [{ mode: PORTAL.mode, outDir: PORTAL.outDir, zip: PORTAL.zip, sealed: false, leftOut: [], swaps: {}, headScripts: [ROOMS_SCRIPT] }, OFFLINE, GAMEPIX, Y8, YANDEX, GAMEDISTRIBUTION, CRAZYGAMES, PLAYGAMA];
 
 export const INERT_ADDRESSES: Readonly<Record<string, string>> = {
   'http://www.w3.org/2000/svg': 'the SVG namespace, a name and never fetched',

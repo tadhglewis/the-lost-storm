@@ -1,3 +1,4 @@
+import { yourGround } from '../../sim/world/finds.ts';
 import { Vector2 } from 'three';
 import type { Content, ZoneDef } from '../../sim/content/types.ts';
 import { itemName, rarityOf } from '../../sim/items.ts';
@@ -181,7 +182,7 @@ export function createLootLabels(layer: HTMLElement, camera: IsoCamera, hooks: L
     },
     update(dt: number, world: World, extraGround: readonly GroundItem[], view: ViewSize, staticHudRects: readonly ScreenRect[], tossAge: TossAge = ownAge): void {
       seenZone = world.zone;
-      const grounds: readonly GroundItem[] = extraGround.length === 0 ? world.ground : [...world.ground, ...extraGround];
+      const grounds: readonly GroundItem[] = extraGround.length === 0 ? yourGround(world) : [...yourGround(world), ...extraGround];
       onGround.clear();
       for (const ground of grounds) onGround.add(ground);
       tip.check((id: number): TipCheck => {

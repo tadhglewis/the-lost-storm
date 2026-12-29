@@ -58,6 +58,7 @@ export interface PauseHooks {
   life(): number;
   readonly feedback: (() => void) | null;
   readonly support: string | null;
+  readonly friends: (() => void) | null;
   readonly overlays: OverlayManager;
   readonly language: LanguageSwitch | null;
 }
@@ -206,7 +207,14 @@ export function createPauseMenu(root: HTMLElement, hooks: PauseHooks): PauseMenu
   button(main, 'pause-btn', t('Back to the game'), resume);
   button(main, 'pause-btn', t('Settings'), (): void => setView('settings'));
   let rows: number = PAUSE_ROWS.base;
-  if (LINK_SET.share !== null) {
+  const friends: (() => void) | null = hooks.friends;
+  if (friends !== null) {
+    rows += 1;
+    button(main, 'pause-btn', t('Play with friends'), (): void => {
+      api.close();
+      friends();
+    });
+  } else if (LINK_SET.share !== null) {
     rows += 1;
     let inviteReset: number = 0;
     const copyPauseInvite = async (target: HTMLButtonElement): Promise<void> => {

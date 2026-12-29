@@ -25,6 +25,7 @@ export interface PartyFlow {
   invite(name: string): boolean;
   answer(id: number, accept: boolean): boolean;
   leave(): boolean;
+  share?(): void;
   kick(name: string): boolean;
   lead(name: string): boolean;
   say(text: string, item?: ChatItemRef | null): boolean;

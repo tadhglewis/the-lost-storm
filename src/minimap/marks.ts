@@ -1,3 +1,4 @@
+import { yourGround } from '../../sim/world/finds.ts';
 import type { RarityDef } from '../../sim/content/types.ts';
 import type { Vec2 } from '../../sim/math.ts';
 import { exitAllowed, exitShown } from '../../sim/world/exits.ts';
@@ -293,7 +294,7 @@ export function drawMarks(context: MarkSurface, matrix: MapMatrix, world: World,
     } else if (options.labels) pointTo(context, at, options, MARKS.waypointColour);
   }
   for (const moment of world.moments) drawMoment(context, matrix, world, moment);
-  for (const ground of world.ground) {
+  for (const ground of yourGround(world)) {
     if (foundGround.has(ground.id)) continue;
     if (!isExplored(world, ground.pos.x, ground.pos.z)) continue;
     const at: MapPoint = toMap(matrix, ground.pos.x, ground.pos.z);

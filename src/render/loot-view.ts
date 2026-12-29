@@ -1,3 +1,4 @@
+import { yourGround } from '../../sim/world/finds.ts';
 import { standLift } from './terrain-lift.ts';
 import type { Mesh, Object3D, Scene } from 'three';
 import { Group, Quaternion, Vector3 } from 'three';
@@ -310,7 +311,7 @@ export function createLootView(scene: Scene, library: CharacterLibrary, stage: F
         lastZone = world.zone.id;
       }
       finds?.step(world, dt);
-      for (const ground of extra.length === 0 ? world.ground : [...world.ground, ...extra]) {
+      for (const ground of extra.length === 0 ? yourGround(world) : [...yourGround(world), ...extra]) {
         seen.add(ground.id);
         if (!tosses.out(ground, (): boolean => modelReady(world, ground))) continue;
         const age: number = tosses.age(ground);

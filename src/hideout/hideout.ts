@@ -60,6 +60,7 @@ import type { TradeItem } from '../player-trade/trade-protocol.ts';
 import type { CopyFlow } from '../copy/copy-flow.ts';
 import { createCopyFlow } from '../copy/copy-flow.ts';
 import type { CopyGame } from '../copy/copy-game.ts';
+import type { SharedWorld } from '../together/shared-world.ts';
 import { startCopyGame } from '../copy/copy-game.ts';
 import type { PartyFlow } from '../party/party-flow.ts';
 import { createPartyFlow } from '../party/party-flow.ts';
@@ -167,6 +168,7 @@ export interface Hideout {
   linkItem(item: ItemInstance): boolean;
   supporterTier(): SupporterTier | null;
   readonly copy: CopyGame;
+  readonly shared?: SharedWorld;
 }
 
 const WINDOW_TIMERS: Timers = {

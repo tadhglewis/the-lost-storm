@@ -19,6 +19,10 @@ export function pickUp(world: World, ground: GroundItem, player: PlayerState = w
   if (ground.content.kind === 'item') world.events.push({ type: 'character_changed' });
 }
 
+export function yourGround(world: World): readonly GroundItem[] {
+  return world.party === null ? world.ground : world.ground.filter((ground: GroundItem): boolean => yoursToTake(ground, world.player));
+}
+
 export function yoursToTake(ground: GroundItem, player: PlayerState): boolean {
   return ground.owner === undefined || ground.owner === player.id;
 }

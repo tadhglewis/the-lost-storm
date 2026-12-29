@@ -214,6 +214,8 @@ async function start(): Promise<void> {
     toLobby: (): void => {
       if (watching === null) void leavePlay()?.open();
     },
+    loadWorn: (hero: PlayerState): Promise<void> => loadWorn(hero),
+    hiddenFrame: (): void => frame(performance.now(), false),
   });
   boot.progress.report('scene', 3, 4);
   const { pictures, pauseMenu, qualityTier, hud, overlays, hideout, ladder } = play;

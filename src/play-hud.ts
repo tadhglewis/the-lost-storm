@@ -4,11 +4,13 @@ import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { SupporterTier } from '../sim/content/supporter.ts';
 import { heroRig } from '../sim/hero.ts';
 import { carriedPictures, goodsPictures } from '../sim/pictures.ts';
-import type { Command, GroundItem, ItemInstance, World } from '../sim/world/types.ts';
+import type { Command, GroundItem, ItemInstance, PlayerState, World } from '../sim/world/types.ts';
 import { ARRIVAL_QUIET, quietAfter } from './arrival-quiet.ts';
 import { startAuction } from './auction/auction-start.ts';
 import { voiceAudible } from './audio/settings.ts';
+import { createBrowserTimers } from './browser-timers.ts';
 import { element } from './dom-element.ts';
+import type { SaveData } from '../sim/save.ts';
 import type { GameAudio } from './game-audio.ts';
 import type { GameServices } from './game-services.ts';
 import type { GlitchSettingsStore } from './glitch/glitch-settings.ts';
@@ -59,6 +61,9 @@ import type { SaveKeeper } from './save-keeper.ts';
 import type { SettingsSection } from './settings/settings.ts';
 import { companyVoice } from './shade/company-voice.ts';
 import { createBrowserStore } from './storage.ts';
+import type { Rooms } from './together/room.ts';
+import { findRooms } from './together/room.ts';
+import { startTogether } from './together/together.ts';
 import type { TitleBoot } from './title-boot.ts';
 import { travelAhead } from './travel-ahead.ts';
 import type { ZoneStage } from './zone-stage.ts';
@@ -88,6 +93,8 @@ export interface PlayHudParts {
   readonly saves: () => SaveKeeper;
   readonly readBook: (item: ItemInstance) => void;
   readonly toLobby: () => void;
+  readonly loadWorn: (hero: PlayerState) => Promise<void>;
+  readonly hiddenFrame: () => void;
 }
 
 export interface PlayHud {
@@ -108,6 +115,7 @@ const hudRoot = (): HTMLDivElement => element('hud', HTMLDivElement);
 
 function pauseMenuFor(parts: PlayHudParts, glitches: GlitchSettingsStore): PauseMenu {
   const { boot, services, sound } = parts;
+  const rooms: Rooms | null = findRooms(window);
   return createPauseMenu(hudRoot(), {
     touch: boot.mobile.touch,
     overlays: boot.overlayManager,
@@ -118,6 +126,7 @@ function pauseMenuFor(parts: PlayHudParts, glitches: GlitchSettingsStore): Pause
     soundHealth: sound.audio.health,
     feedback: boot.launch.feedback,
     support: readServerUrl(parts.serverUrl).kind === 'ok' ? LINK_SET.support : null,
+    friends: rooms === null ? null : (): void => void rooms.invite(),
     language: services.language((): void => {
       parts.saves().saveNow();
       void fadePageOut().then(reloadPage);
@@ -255,6 +264,36 @@ function hideoutFor(parts: PlayHudParts, hud: Hud, hudApi: HudApi, pauseMenu: Pa
   });
 }
 
+function togetherFor(parts: PlayHudParts, hud: Hud): Hideout | null {
+  const rooms: Rooms | null = findRooms(window);
+  if (rooms === null) return null;
+  const { backend, content } = parts.services;
+  return startTogether({
+    rooms,
+    content,
+    hud: hudRoot(),
+    labels: element('overlays', HTMLDivElement),
+    screen: hud,
+    timers: createBrowserTimers(),
+    keep: (): boolean => {
+      const saves: SaveKeeper = parts.saves();
+      if (saves.held) return false;
+      saves.changed();
+      saves.hurry();
+      saves.saveNow();
+      return true;
+    },
+    store: (save: SaveData): void => {
+      backend.save(save, { urgent: true });
+      backend.flush();
+    },
+    reload: reloadPage,
+    loadWorn: parts.loadWorn,
+    headRiseOf: (id: number, dt: number): number => parts.actors.headRiseOf(id, dt),
+    hiddenFrame: parts.hiddenFrame,
+  });
+}
+
 function ladderFor(parts: PlayHudParts): GameBoard | null {
   const { lobby, gameSettings } = parts.services;
   if (lobby === null) return null;
@@ -303,7 +342,7 @@ export function createPlayHud(parts: PlayHudParts): PlayHud {
   const hud: Hud = createHud(hudRoot(), element('overlays', HTMLDivElement), hudApi);
   const profilePanel = startProfile(services.lobby, { api: hudApi, content, pictures, hosts: { play: hudRoot(), lobby: element('lobby', HTMLDivElement) } });
   const overlays: Overlays = overlaysFor(parts, hud, calloutFor(parts, pauseMenu, hud), currentHideout, (item: ItemInstance): string | null => hudApi.itemImage(item));
-  const hideout: Hideout | null = hideoutFor(parts, hud, hudApi, pauseMenu);
+  const hideout: Hideout | null = hideoutFor(parts, hud, hudApi, pauseMenu) ?? togetherFor(parts, hud);
   const objectiveMarker: ObjectiveMarker = createObjectiveMarker(stage.scene, parts.camera, hudRoot(), hud.targets, overlays.itemNameRects);
   const ladder: GameBoard | null = ladderFor(parts);
   return {

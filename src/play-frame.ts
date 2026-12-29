@@ -41,6 +41,7 @@ import type { RoadLead } from './road-lead.ts';
 import { createRoadLead } from './road-lead.ts';
 import { createRoadSight } from './road-sight.ts';
 import type { SaveKeeper } from './save-keeper.ts';
+import type { SharedWorld } from './together/shared-world.ts';
 import type { TitleBoot } from './title-boot.ts';
 import type { Tracker } from './track/track-start.ts';
 import type { BuiltZone } from './transition.ts';
@@ -143,12 +144,15 @@ function stepFrame(parts: PlayFrameParts, worldDt: number): readonly WorldEvent[
     return watched;
   }
   if (hideout?.copy.drives() === true) return hideout.copy.step(world, queue);
-  return worldTicks(worldDt, (step: number): readonly WorldEvent[] => {
-    const commands: Command[] = [...queue.splice(0, queue.length), ...(rivalPlay?.commands(step) ?? [])];
+  const shared: SharedWorld | undefined = hideout?.shared;
+  const happened: WorldEvent[] = worldTicks(worldDt, (step: number): readonly WorldEvent[] => {
+    const own: Command[] = [...queue.splice(0, queue.length), ...(rivalPlay?.commands(step) ?? [])];
+    const commands: Command[] = shared?.commands(world, own) ?? own;
     const stepped: WorldEvent[] = stepWorld(world, commands, step, { now: Date.now(), loot: gameSettings.get().loot, steerPorter });
     rivalPlay?.heard(stepped);
     return stepped;
   });
+  return shared?.stepped(world, happened) ?? happened;
 }
 
 function routeEvents(parts: PlayFrameParts, happened: readonly WorldEvent[], gate: FrameGate, dt: number): void {
@@ -293,7 +297,7 @@ function updateAround(parts: PlayFrameParts, time: FrameTime, gate: FrameGate, p
 function renderFrame(parts: PlayFrameParts, time: FrameTime, gate: FrameGate, draw: SceneDraw, firstFallback: boolean): void {
   const { services, session, scene, play, extras, travel, stage, portal } = parts;
   const { renderScale } = scene;
-  if (portal.paused() || session.lobby?.render(time.dt) === true || !gate.draw || play.hud.coversScene()) return;
+  if (portal.paused() || session.lobby?.render(time.dt) === true || !gate.draw || play.hud.coversScene() || (document.hidden && !travel.transition.blocking)) return;
   if (travel.transition.blocking || draw(time.now, time.gpuQueued, firstFallback)) {
     extras.perf.beforeRender(time.now);
     stage.render();
@@ -333,7 +337,7 @@ export function createPlayFrame(parts: PlayFrameParts): PlayFrame {
     const dt: number = Math.min(PLAY_FRAME.maxSeconds, Math.max(0, (now - last) / 1000));
     if (last > 0) travel.transition.frame(now - last);
     last = now;
-    return { now, began, seconds, interval, dt, worldDt: dt * events.scale(seconds), gpuQueued: stage.gpuQueued() };
+    return { now, began, seconds, interval, dt, worldDt: dt * (play.hideout?.shared?.hosting() === true ? 1 : events.scale(seconds)), gpuQueued: stage.gpuQueued() };
   };
   return {
     frame(now: number, firstFallback: boolean): void {

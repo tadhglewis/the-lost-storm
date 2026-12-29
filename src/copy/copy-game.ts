@@ -33,7 +33,7 @@ function followsWalk(command: Command, pressed: ReadonlySet<number>): boolean {
   return command.type !== 'hold' && command.type !== 'flask' && command.type !== 'steer';
 }
 
-function shutWay(world: World, exitId: string): string | null {
+export function shutWay(world: World, exitId: string): string | null {
   if (world.party !== null && world.party.members[0] !== world.player.id) return t('The leader takes the party through exits. Use Teleport in the party panel to reach them.');
   const to: string | undefined = world.zone.exits.find((exit: ZoneExit): boolean => exit.id === exitId)?.to;
   const duel: boolean = to !== undefined && (world.content.zones.get(to)?.duel ?? null) !== null;

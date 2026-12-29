@@ -44,7 +44,7 @@ export interface CopyFlow {
   onNote(listener: (text: string) => void): () => void;
 }
 
-export type PartyCopy = Pick<CopyFlow, 'phase' | 'available' | 'enter' | 'leave' | 'subscribe'>;
+export type PartyCopy = Pick<CopyFlow, 'phase' | 'available' | 'enter' | 'leave' | 'subscribe'> & { readonly returns?: boolean };
 
 const OFF: CopyPhase = { kind: 'off' };
 
