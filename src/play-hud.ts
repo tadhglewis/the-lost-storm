@@ -94,7 +94,6 @@ export interface PlayHudParts {
   readonly readBook: (item: ItemInstance) => void;
   readonly toLobby: () => void;
   readonly loadWorn: (hero: PlayerState) => Promise<void>;
-  readonly hiddenFrame: () => void;
 }
 
 export interface PlayHud {
@@ -290,7 +289,6 @@ function togetherFor(parts: PlayHudParts, hud: Hud): Hideout | null {
     reload: reloadPage,
     loadWorn: parts.loadWorn,
     headRiseOf: (id: number, dt: number): number => parts.actors.headRiseOf(id, dt),
-    hiddenFrame: parts.hiddenFrame,
   });
 }
 

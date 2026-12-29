@@ -113,10 +113,15 @@ function stopState({ session, travel, touch, play, replaced }: PlayFrameParts): 
   };
 }
 
+function idleAlone({ play }: PlayFrameParts): boolean {
+  const { hideout } = play;
+  return hideout?.shared !== undefined && !hideout.shared.hosting() && !hideout.copy.remote();
+}
+
 function gateFor(parts: PlayFrameParts, gpuQueued: number, parting: boolean): FrameGate {
   const state: FrameState = {
     ...stopState(parts),
-    hidden: (HOST.pauseWhenHidden && document.hidden) || parts.portal.paused(),
+    hidden: (document.hidden && (HOST.pauseWhenHidden || idleAlone(parts))) || parts.portal.paused(),
     presenting: parts.travel.transition.presenting,
     gpuQueued,
   };

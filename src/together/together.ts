@@ -17,12 +17,8 @@ import type { WorldTag } from '../render/world-tag.ts';
 import type { GuestLive } from './guest-live.ts';
 import { createGuestLive } from './guest-live.ts';
 import { guestSave, wornKey } from './guest-save.ts';
-import type { HiddenFrames } from './hidden-frames.ts';
-import { createHiddenFrames } from './hidden-frames.ts';
 import type { NamePlates } from './name-plates.ts';
 import { createNamePlates } from './name-plates.ts';
-import type { ParcelPart, Post, Unwrap } from './parcel.ts';
-import { createPost, createUnwrap } from './parcel.ts';
 import type { Friend, Room, Rooms } from './room.ts';
 import { isFriend, ROOM_SIZE, standingOf } from './room.ts';
 import { createRoomParty } from './room-party.ts';
@@ -51,15 +47,17 @@ export interface TogetherParts {
   readonly reload: () => void;
   readonly loadWorn: (hero: PlayerState) => Promise<void>;
   readonly headRiseOf: (actorId: number, dt: number) => number;
-  readonly hiddenFrame: () => void;
-}
-
-interface Line {
-  readonly post: Post;
-  readonly unwrap: Unwrap;
 }
 
 const clock = (): number => performance.now();
+
+function readMessage(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
 
 function withFriend(run: (friend: Friend) => void): (value: unknown) => void {
   return (value: unknown): void => {
@@ -71,7 +69,6 @@ export function startTogether(parts: TogetherParts): Hideout {
   const session: string = crypto.randomUUID();
   let room: Room | null = null;
   let stops: (() => void)[] = [];
-  let lines: Map<string, Line> = new Map<string, Line>();
   let world: World | null = null;
   let base: SaveData | null = null;
   let quiet: boolean = false;
@@ -98,26 +95,14 @@ export function startTogether(parts: TogetherParts): Hideout {
     return friend === null || friend.away ? null : standingOf(friend).ready;
   };
 
-  const lineTo = (id: string): Line => {
-    const known: Line | undefined = lines.get(id);
-    if (known !== undefined) return known;
-    const line: Line = {
-      post: createPost((part: ParcelPart): void => {
-        if (friendOf(id) !== null) room?.send(owns() ? TOGETHER.toGuest : TOGETHER.toHost, part, id);
-      }),
-      unwrap: createUnwrap((text: string): void => {
-        if (owns()) shared.hear(id, JSON.parse(text));
-        else if (id === ownerId()) guest.heard(text);
-      }),
-    };
-    lines.set(id, line);
-    return line;
+  const sendTo = (id: string, text: string): void => {
+    if (friendOf(id) !== null) room?.send(owns() ? TOGETHER.toGuest : TOGETHER.toHost, text, id);
   };
 
   const shared: SharedWorld = createSharedWorld({
     content: parts.content,
     clock,
-    post: (id: string, frame: CopyServerFrame): void => lineTo(id).post(JSON.stringify(frame)),
+    post: (id: string, frame: CopyServerFrame): void => sendTo(id, JSON.stringify(frame)),
   });
   const guest: GuestLive = createGuestLive({
     session: hostSession,
@@ -125,7 +110,7 @@ export function startTogether(parts: TogetherParts): Hideout {
     save: (): SaveData | null => (visited ? currentSave() : base),
     post: (text: string): void => {
       const id: string | null = ownerId();
-      if (id !== null) lineTo(id).post(text);
+      if (id !== null) sendTo(id, text);
     },
   });
   const copy: CopyFlow = createCopyFlow({
@@ -163,11 +148,9 @@ export function startTogether(parts: TogetherParts): Hideout {
   const forget = (): void => {
     for (const stop of stops) stop();
     stops = [];
-    lines = new Map<string, Line>();
     room = null;
     if (waiting) toasts.dismiss(TOGETHER.waiting);
     waiting = false;
-    frames.keep(false);
   };
   const finish = (text: string | null): void => {
     const last: Room | null = room;
@@ -180,18 +163,18 @@ export function startTogether(parts: TogetherParts): Hideout {
     parts.timers.after(TOGETHER.leaveMs, (): void => last.leave());
     forget();
   };
-  const keepHosting = (): void => frames.keep(owns() && room !== null && room.players.length > 1);
   const claim = (): void => {
     if (room?.isHost === true && ownerId() === null) room.share({ owner: room.me.id });
   };
   const gone = (friend: Friend): void => {
     shared.gone(friend.id);
-    lines.delete(friend.id);
     if (friend.id === ownerId()) finish(t('{name} left, so you are back in your own world.', { name: friend.name }));
     else note('friend', t('{name} left the party.', { name: friend.name }));
   };
-  const receive = (part: unknown, from: unknown): void => {
-    if (isFriend(from)) lineTo(from.id).unwrap(part);
+  const receive = (text: unknown, from: unknown): void => {
+    if (typeof text !== 'string' || !isFriend(from)) return;
+    if (owns()) shared.hear(from.id, readMessage(text));
+    else if (from.id === ownerId()) guest.heard(text);
   };
 
   const use = (next: Room): void => {
@@ -206,7 +189,6 @@ export function startTogether(parts: TogetherParts): Hideout {
       next.on(TOGETHER.toGuest, receive),
       next.on('host', claim),
       next.on('join', withFriend((friend: Friend): void => {
-        keepHosting();
         note('friend', t('{name} joined the party.', { name: friend.name }));
       })),
       next.on('leave', withFriend(gone)),
@@ -250,7 +232,6 @@ export function startTogether(parts: TogetherParts): Hideout {
   };
   const nameOf = (hero: number): string | null => room?.players.find((friend: Friend): boolean => !friend.isMe && standingOf(friend).hero === hero)?.name ?? null;
 
-  const frames: HiddenFrames = createHiddenFrames(parts.hiddenFrame);
   const plates: NamePlates = createNamePlates(parts.labels, parts.headRiseOf);
   const panelCopy: PartyCopy = {
     phase(): CopyPhase {
@@ -274,7 +255,7 @@ export function startTogether(parts: TogetherParts): Hideout {
     }),
     panelCopy,
   );
-  parts.rooms.withFriends({ maxPlayers: ROOM_SIZE }, use, (): void => note('warn', t('That party is over, or it is full.')));
+  parts.rooms.withFriends({ maxPlayers: ROOM_SIZE, runHidden: true }, use, (): void => note('warn', t('That party is over, or it is full.')));
 
   return {
     copy: game,
@@ -285,7 +266,6 @@ export function startTogether(parts: TogetherParts): Hideout {
       toasts.frame(Date.now());
       game.played(playing);
       if (room === null) return;
-      keepHosting();
       if (!owns()) follow(current, playing);
       if (visiting()) {
         visited = true;

@@ -24,7 +24,7 @@ export interface Room {
 }
 
 export interface Rooms {
-  withFriends(options: { readonly maxPlayers: number }, run: (room: Room) => void, failed?: (error: unknown) => void): void;
+  withFriends(options: { readonly maxPlayers: number; readonly runHidden: boolean }, run: (room: Room) => void, failed?: (error: unknown) => void): void;
   invite(): boolean;
 }
 
